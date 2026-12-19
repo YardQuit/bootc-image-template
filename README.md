@@ -766,13 +766,11 @@ spaces after a full stop is followed, one that declares nothing is left
 alone.
 
 None of the three is packaged in any repo, so section 1a of
-`build_files/build.sh` fetches their source files at image build time. Donkey
-is the newest release at each build. Ao and Garamond are pinned to a commit and
-verified against a sha256 - they are executable elisp that lands in every user
-account, so the fetch is tamper-evident rather than tracking a branch. To move
-those two to a newer release, the comment there shows both
-steps: `git ls-remote` to look up the commit you want, and a `curl |
-sha256sum` line to compute the hash of each file at that commit.
+`build_files/build.sh` fetches their source files at image build time. Every
+build takes the newest release of each, or the default branch of one that has
+no release yet, as Ao has not. They are executable elisp that lands in every
+new user account, checked by nothing but HTTPS to GitHub; to decide yourself
+when they change, the comment there says where to put a commit instead.
 
 `config.el` installs each of them the way its README installs from a clone:
 a `use-package` block whose `:init` byte-compiles the file when the `.elc`
@@ -784,9 +782,8 @@ Compiling matters here because Donkey and Garamond run from hooks on every
 keystroke, and because a `.elc` is what Emacs's native compiler picks up in
 the background; a `.el` loaded from source never is. To remove one of the
 three but keep Emacs, delete its `use-package` block in `config.el` and its
-`skel_fetch` line(s) in section 1a (for Donkey, the `DONKEY_TAG` lines too); to
-remove Emacs altogether, also drop
-`emacs` from `rpm_packages`.
+`skel_fetch` line(s) in section 1a with its `newest_release` line; to remove
+Emacs altogether, also drop `emacs` from `rpm_packages`.
 
 Three things are deliberate about the layout:
 

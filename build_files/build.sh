@@ -50,45 +50,36 @@ chmod -R +x /etc/cron.daily 2>/dev/null || true
 ## Emacs start and loads the compiled copy from then on, the way every one
 ## of their READMEs installs from a clone.
 ##
-## Donkey is by this template's own author and follows its newest release: the
-## build asks GitHub which one that is. It is checked by nothing but HTTPS to
-## GitHub. As in section 3a, a local build may reuse a cached layer with an older
-## one; "NO_CACHE=1 ./scripts/build.sh" does not. To decide yourself when it
-## changes, pin it the way Ao and Garamond are.
+## All three are by this template's own author and none is pinned: every build
+## takes the newest release, or the default branch of a package that has no
+## release yet, as Ao has not. They are checked by nothing but HTTPS to GitHub,
+## and they are executable elisp that ends up in every new account. To decide
+## yourself when they change, put a commit in place of the $(...) below.
 ##
-## Those two are pinned to a commit and checked against a hash: these files are
-## executable elisp that ends up in every account on every machine running the
-## image, and a moved tag or a compromised branch would otherwise walk straight
-## in. The cost is that they do not update by themselves - to move to a newer
-## release, look up the commit you want (ls-remote answers for a branch or a
-## tag), hash every file of that package at that commit, and put the values
-## below. The commands for Garamond are beside its values.
+## As in section 3a, a local build may reuse a cached layer with older versions;
+## "NO_CACHE=1 ./scripts/build.sh" does not.
 
-DONKEY_TAG="$(curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 \
-    -o /dev/null -w '%{url_effective}' https://github.com/YardQuit/emacs-donkey/releases/latest)"
-DONKEY_TAG="${DONKEY_TAG##*/}"
-## With no release published, GitHub answers with the list of releases instead.
-if [[ ! "${DONKEY_TAG}" =~ ^v?[0-9] ]]; then
-    echo "Error: no Donkey release found, GitHub answered '${DONKEY_TAG}'" >&2
-    exit 1
-fi
+## Print the tag of a repository's newest release, or HEAD if it has none.
+## GitHub redirects releases/latest to that release, or to the empty list.
+newest_release() {  # $1: owner/repo on GitHub
+    local url
+    url="$(curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 \
+        -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")" || return 1
+    case "${url}" in
+        */releases/tag/*) echo "${url##*/}" ;;
+        */releases) echo HEAD ;;
+        *)
+            echo "Error: no release of $1 found, GitHub answered '${url}'" >&2
+            return 1
+            ;;
+    esac
+}
 
-## Ao has no release tags yet, so it is pinned to a commit on master; the
-## comment says when that commit was current.
+DONKEY_REF="$(newest_release YardQuit/emacs-donkey)"
+AO_REF="$(newest_release YardQuit/emacs-ao-theme)"
+GARAMOND_REF="$(newest_release YardQuit/emacs-garamond)"
 
-AO_COMMIT="d1788542aefbd311d184aaa9c04f10783bcdaa1d"         # master, 2026-12-18
-AO_THEME_SHA256="2f1f01efef8aeaadf2a28048a63256d2ed10dad6b8032c20781c021ee0f4c2dd"
-AO_DARK_SHA256="e27dc99d0218ef0a177639883a266eae7f80fcf0c3685e693c9aeb54a9d974fc"
-AO_LIGHT_SHA256="aa8b051b4a30816d6fbb2f7ff51754abae82aab31ca2103cc75dfd6b5984ed94"
-
-##   COMMIT=$(git ls-remote https://github.com/YardQuit/emacs-garamond master | awk '{print $1}')
-##   echo $COMMIT; curl -fsSL https://raw.githubusercontent.com/YardQuit/emacs-garamond/$COMMIT/garamond.el | sha256sum
-
-GARAMOND_COMMIT="c02250684306c1cc22ebd1dbb9d2878213864a57"   # 1.0.1
-GARAMOND_SHA256="49780832d6eab4322ce195628c7c92d098e9914daa0a07d1110c399b9ebf7e15"
-
-## Fetch one file into /etc/skel/.config/emacs/<directory>/, and check it when a
-## hash is given.
+## Fetch one file into /etc/skel/.config/emacs/<directory>/.
 ##
 ## The directory is named separately from the repository because config.el
 ## loads each package from donkey/, ao/ and garamond/, whatever its repository
@@ -102,7 +93,7 @@ GARAMOND_SHA256="49780832d6eab4322ce195628c7c92d098e9914daa0a07d1110c399b9ebf7e1
 ##
 ## --retry absorbs the transient registry blip that would otherwise abort a
 ## scheduled CI build; a genuine failure still stops the build once the
-## retries are spent, and a checksum mismatch stops it right here.
+## retries are spent.
 ## A stalled transfer is aborted per attempt by --speed-limit/--speed-time
 ## (under 1 byte/s for 30 s), which --retry treats as transient like any
 ## other failure. --max-time caps each single attempt - it resets on retry,
@@ -115,23 +106,20 @@ GARAMOND_SHA256="49780832d6eab4322ce195628c7c92d098e9914daa0a07d1110c399b9ebf7e1
 ## The owner/repo is spelled out at every call rather than inside the
 ## function: scripts/set-image-name.sh recognises these upstream URLs by
 ## that literal and leaves the lines alone when the image owner is renamed.
-skel_fetch() {  # $1: owner/repo on GitHub, $2: directory, $3: commit or tag, $4: file, $5: sha256, optional
+skel_fetch() {  # $1: owner/repo on GitHub, $2: directory, $3: tag, commit or HEAD, $4: file
     local dir="/etc/skel/.config/emacs/$2"
     install -d -m 0755 "${dir}"
     curl -fL --retry 3 --retry-all-errors --connect-timeout 15 \
         --speed-limit 1 --speed-time 30 --max-time 120 --retry-max-time 300 \
         -o "${dir}/$4" "https://raw.githubusercontent.com/$1/$3/$4"
     chmod 0644 "${dir}/$4"
-    if [ -n "${5:-}" ]; then
-        echo "$5  ${dir}/$4" | sha256sum -c -
-    fi
 }
 
-skel_fetch YardQuit/emacs-donkey   donkey   "${DONKEY_TAG}"      donkey.el
-skel_fetch YardQuit/emacs-ao-theme ao       "${AO_COMMIT}"       ao-theme.el       "${AO_THEME_SHA256}"
-skel_fetch YardQuit/emacs-ao-theme ao       "${AO_COMMIT}"       ao-dark-theme.el  "${AO_DARK_SHA256}"
-skel_fetch YardQuit/emacs-ao-theme ao       "${AO_COMMIT}"       ao-light-theme.el "${AO_LIGHT_SHA256}"
-skel_fetch YardQuit/emacs-garamond garamond "${GARAMOND_COMMIT}" garamond.el       "${GARAMOND_SHA256}"
+skel_fetch YardQuit/emacs-donkey   donkey   "${DONKEY_REF}"   donkey.el
+skel_fetch YardQuit/emacs-ao-theme ao       "${AO_REF}"       ao-theme.el
+skel_fetch YardQuit/emacs-ao-theme ao       "${AO_REF}"       ao-dark-theme.el
+skel_fetch YardQuit/emacs-ao-theme ao       "${AO_REF}"       ao-light-theme.el
+skel_fetch YardQuit/emacs-garamond garamond "${GARAMOND_REF}" garamond.el
 
 
 #############################################################################
@@ -343,12 +331,12 @@ skel_fetch YardQuit/emacs-garamond garamond "${GARAMOND_COMMIT}" garamond.el    
 ## shape works for any vendor RPM with a scriptlet that misbehaves in a container.
 ##
 ## The applet comes from its GitHub releases, pinned to a version and checked
-## against the release's own SHA256SUMS, the same reasoning as section 1a. It
-## is installed for whichever desktop the base has: the GNOME Shell extension
-## (switched on for every account by a gschema override, the same way section 8
-## sets GNOME defaults), the KDE Plasma widget, or the COSMIC panel applet. On
-## KDE and COSMIC add MEGA to the panel yourself, from "Add or Manage Widgets"
-## or Settings, Desktop, Panel, Applets.
+## against a hash kept here, so that a moved tag or a replaced file stops the
+## build instead of walking in. It is installed for whichever desktop the base
+## has: the GNOME Shell extension (switched on for every account by a gschema
+## override, the same way section 8 sets GNOME defaults), the KDE Plasma widget,
+## or the COSMIC panel applet. On KDE and COSMIC add MEGA to the panel yourself,
+## from "Add or Manage Widgets" or Settings, Desktop, Panel, Applets.
 ##
 ## The MEGAcmd engine runs from login for every account through the applet's
 ## user unit, so syncs and backups run without a window open. Someone who does
@@ -356,8 +344,8 @@ skel_fetch YardQuit/emacs-garamond garamond "${GARAMOND_COMMIT}" garamond.el    
 ## "systemctl --user disable --now mega-cmd-server.service".
 ##
 ## To move to a newer applet, put its version below and copy the three sums
-## from that release's SHA256SUMS; hash the unit file at the release's tag the
-## way section 1a hashes the Emacs files.
+## from that release's SHA256SUMS; hash the unit file at the release's tag with
+## "curl -fsSL URL | sha256sum".
 
 # --- MEGAcmd and megacmd-applet: uncomment every line down to the next ruler
 # --------------------------------------------------------------------------
@@ -608,13 +596,13 @@ rm -f /etc/skel/.emacs
 ## and themes, fifteen colour themes for "M-x load-theme". The csvdt package
 ## drives a program of the same name, installed here as well.
 ##
-## None of it is in Fedora's repositories. Unlike section 1a, nothing here is
+## None of it is in Fedora's repositories. As in section 1a, nothing here is
 ## pinned: these programs come from this template's own author, and every build
 ## takes the newest release of Tuatara and of csvdt, and the themes package,
 ## which has no releases, as it stands on its default branch. The RPMs are not
 ## signed. Each is checked against its release's SHA256SUMS, which catches a
 ## damaged download but not a tampered release. If you would rather decide when
-## these change, pin them the way section 1a does.
+## these change, pin them the way section 2b pins megacmd-applet.
 ##
 ## A local build can reuse podman's cached layer and with it the versions of
 ## the last build; "NO_CACHE=1 ./scripts/build.sh" fetches them afresh.
@@ -781,8 +769,8 @@ esac
 ## That is worth reading rather than tuning out: it means nothing vouches for
 ## the file except HTTPS to the host it came from. For someone else's package,
 ## pin the version and check the download against a hash kept in this file, as
-## section 1a does. Section 3a leaves the pin out only because its programs are
-## by this template's own author.
+## section 2b does for megacmd-applet. Sections 1a and 3a leave the pin out only
+## because what they install is by this template's own author.
 
 
 #############################################################################
