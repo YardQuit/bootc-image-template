@@ -291,8 +291,7 @@ check "nothing was written"               "$(fingerprint "${T}")" "${before}"
 echo
 echo "Upstream URLs"
 # build.sh fetches Donkey, Ao and Garamond from yardquit/donkey, yardquit/ao
-# and yardquit/garamond, and section 5's example installs a CSVDT release RPM
-# from yardquit/csvdt. None is an image reference, so all must survive a
+# and yardquit/garamond. None is an image reference, so all must survive a
 # rename - and, less obviously, none may block one: the
 # owner in them is this template's own, so a project belonging to that owner
 # has to be able to rename to it at all. That combination was broken once, and
@@ -301,10 +300,10 @@ echo "Upstream URLs"
 # itself refused.
 #
 # Read out of the file rather than hard-coded: a project told to delete the
-# Emacs packages section, or the CSVDT example, still has to pass here.
+# Emacs packages section still has to pass here.
 T="$(tree upstream)"
 upstreams=()
-for url in yardquit/donkey yardquit/ao yardquit/garamond yardquit/csvdt; do
+for url in yardquit/donkey yardquit/ao yardquit/garamond; do
     if grep -q -i -F -e "${url}" "${T}/build_files/build.sh"; then
         upstreams+=("${url}")
     else

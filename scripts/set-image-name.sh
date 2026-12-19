@@ -412,8 +412,7 @@ fi
 
 # Upstream repositories that appear in this template by name rather than as
 # image references: the Donkey, Ao and Garamond fetches in section 1a of
-# build.sh and the README's links to them, and the CSVDT release RPM in
-# section 5's example. The
+# build.sh and the README's links to them. The
 # collision scan below and the substitution guard further down both derive
 # from this one list, so they cannot drift apart: lines matching any entry are
 # never rewritten, and therefore never count as collisions either.
@@ -422,7 +421,7 @@ fi
 # these URLs and the fetch 404s. Without the scan skipping them, an owner that
 # happens to match one - "yardquit" does, and it is this template's own owner -
 # is refused outright, so the project cannot be renamed at all.
-UPSTREAM_URLS=('yardquit/donkey' 'yardquit/ao' 'yardquit/garamond' 'yardquit/csvdt')
+UPSTREAM_URLS=('yardquit/donkey' 'yardquit/ao' 'yardquit/garamond')
 
 # The same list as grep arguments, built once so every scan below uses it.
 UPSTREAM_GREP=()

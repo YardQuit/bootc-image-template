@@ -591,13 +591,28 @@ rm -f /etc/skel/.emacs
 ## the file except HTTPS to the host it came from. The block below is one of
 ## those - there is no key to import, so there is no line importing one.
 ##
-## Its URL carries the tag "rpm-release" rather than a version, so the address
-## is fixed and the file behind it moves. Each build takes whatever is current,
-## the same way section 6's installers do.
+## It takes the RPM from the release tagged "release" rather than a version.
+## That tag moves to each new build, so the address is fixed and the files
+## behind it change. Each build takes whatever is current, the same way
+## section 6's installers do. The RPM's name carries its version
+## (csvdt-1.4.3-1.x86_64.rpm), so the build reads it from the release's
+## SHA256SUMS and checks the download against the hash listed there. Both come
+## from the same release, so the check guards against a damaged download and
+## nothing more. Upstream publishes x86_64 and aarch64 RPMs.
 
 # --- CSVDT from a GitHub release: uncomment every line down to the next ruler
 # --------------------------------------------------------------------------
-# dnf -y install https://github.com/YardQuit/csvdt/releases/download/rpm-release/csvdt.x86_64.rpm
+# CSVDT_RELEASE="https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release"
+# CSVDT_TMP="$(mktemp -d)"
+# curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 \
+#     -o "${CSVDT_TMP}/SHA256SUMS" "${CSVDT_RELEASE}/SHA256SUMS"
+# CSVDT_RPM="$(awk -v re="[.]$(uname -m)[.]rpm$" '$2 ~ re {print $2; exit}' "${CSVDT_TMP}/SHA256SUMS")"
+# [ -n "${CSVDT_RPM}" ] || { echo "CSVDT: no $(uname -m) RPM listed in ${CSVDT_RELEASE}/SHA256SUMS" >&2; exit 1; }
+# curl -fL --retry 3 --retry-all-errors --connect-timeout 15 \
+#     -o "${CSVDT_TMP}/${CSVDT_RPM}" "${CSVDT_RELEASE}/${CSVDT_RPM}"
+# (cd "${CSVDT_TMP}" && grep -F "  ${CSVDT_RPM}" SHA256SUMS | sha256sum -c -)
+# dnf -y install "${CSVDT_TMP}/${CSVDT_RPM}"
+# rm -rf "${CSVDT_TMP}"
 # --------------------------------------------------------------------------
 
 
