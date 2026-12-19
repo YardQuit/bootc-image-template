@@ -61,16 +61,16 @@ chmod -R +x /etc/cron.daily 2>/dev/null || true
 ##   COMMIT=$(git ls-remote https://github.com/YardQuit/donkey master | awk '{print $1}')
 ##   echo $COMMIT; curl -fsSL https://raw.githubusercontent.com/YardQuit/donkey/$COMMIT/donkey.el | sha256sum
 
-DONKEY_COMMIT="9f172d436ccc352a7240c79f66eec93d6b9a9b31"     # 1.15.0
-DONKEY_SHA256="1305fd0b1e7daf9a2180b7d4686546a2b57359c4fd4405ba1ac855686b3d99c1"
+DONKEY_COMMIT="ee3d49dc5efa0512113d605b55c6ed2a08156870"     # 1.18.0
+DONKEY_SHA256="bc9b22b879db68883505bfb8d2a3674b0b6eb9d45915175452d539799628a0f2"
 
 ## Ao has no release tags yet, so it is pinned to a commit on master; the
 ## comment says when that commit was current.
 
-AO_COMMIT="cd76290a6ebb7336d136d348d298a9b793cf4e3b"         # master, 2026-09-20
-AO_THEME_SHA256="053f50ea5e806139611dc8b76db29f456c5ec20b0af320e969d9d9b1f50657cc"
-AO_DARK_SHA256="d8c3d03344e98701111f64db0ed5e9fb564ea799cf2f0813f39d0751a0f5928d"
-AO_LIGHT_SHA256="37596b822ba07964c1c1f97c002ed83d72f268a42bdd88adb32ebee749007d28"
+AO_COMMIT="d1788542aefbd311d184aaa9c04f10783bcdaa1d"         # master, 2026-12-18
+AO_THEME_SHA256="2f1f01efef8aeaadf2a28048a63256d2ed10dad6b8032c20781c021ee0f4c2dd"
+AO_DARK_SHA256="e27dc99d0218ef0a177639883a266eae7f80fcf0c3685e693c9aeb54a9d974fc"
+AO_LIGHT_SHA256="aa8b051b4a30816d6fbb2f7ff51754abae82aab31ca2103cc75dfd6b5984ed94"
 
 ##   COMMIT=$(git ls-remote https://github.com/YardQuit/garamond master | awk '{print $1}')
 ##   echo $COMMIT; curl -fsSL https://raw.githubusercontent.com/YardQuit/garamond/$COMMIT/garamond.el | sha256sum
@@ -1603,7 +1603,7 @@ rm -rf /run/tuned
 ## present in /etc/yum.repos.d is left alone.
 ##
 ## On a Fedora 44 base the files are still in /etc/yum.repos.d, so this changes
-## nothing until the FROM line in the Containerfile moves to 45.
+## nothing there.
 
 for repo in /usr/share/dnf5/repos.d/*.repo; do
     [ -e "${repo}" ] || continue

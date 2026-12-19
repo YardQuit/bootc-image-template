@@ -146,7 +146,7 @@ entirely.
    | --- | --- | --- |
    | lowercase | every image reference - registries reject uppercase | `ghcr.io/myorg/myimage` |
    | Capitalised | prose, this README's title | `Myimage` |
-   | UPPERCASE | the ISO filename | `Fedora-MYIMAGE-Atomic-44….iso` |
+   | UPPERCASE | the ISO filename | `Fedora-MYIMAGE-Atomic-45….iso` |
 
    The owner is always lowercased. One caveat: renaming is a whole-word text
    substitution across the repository, README prose included, so avoid naming
@@ -374,12 +374,12 @@ rename the image already identifies as yours (delete the section to keep the
 base's identity instead):
 
 ```
-VERSION="44.20260819.0 (MYIMAGE Atomic)"
-PRETTY_NAME="Fedora Linux 44.20260819.0 (MYIMAGE Atomic)"
+VERSION="45.20261219.0 (MYIMAGE Atomic)"
+PRETTY_NAME="Fedora Linux 45.20261219.0 (MYIMAGE Atomic)"
 VARIANT="MYIMAGE Atomic"
 VARIANT_ID=myimage-atomic
 IMAGE_ID=myimage
-IMAGE_VERSION="44.20260819.0"
+IMAGE_VERSION="45.20261219.0"
 DEFAULT_HOSTNAME="myimage"
 HOME_URL / DOCUMENTATION_URL / SUPPORT_URL / BUG_REPORT_URL -> your repository
 ```
@@ -535,7 +535,7 @@ The ISO is named after what is inside the image rather than after anything
 hardcoded, so changing the base in the `Containerfile` renames it by itself:
 
 ```
-Fedora-MYIMAGE-Atomic-44.20260819.0.iso     # from a Fedora base
+Fedora-MYIMAGE-Atomic-45.20261219.0.iso     # from a Fedora base
 CentOS-MYIMAGE-Atomic-10.iso                # from a CentOS Stream base
 ```
 
