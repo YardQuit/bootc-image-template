@@ -72,6 +72,13 @@ stands, and every default below is a plain, commented line in
   [Garamond](https://github.com/YardQuit/garamond) reading the sentence
   spacing documents declare, `~/.emacs.d` never created) - see "Emacs and
   Donkey" below.
+- **Tuatara with its csvdt and themes packages.**
+  [Tuatara](https://github.com/Tuatara-Editor/tuatara) is a text editor in
+  Common Lisp, for the terminal and the desktop. The csvdt package converts
+  timestamps in CSV files and comes with the `csvdt` program it runs; themes
+  adds fifteen colour themes. New accounts have both set up, and Tuatara asks
+  once before loading each. Fedora bases only, at pinned versions; see section
+  3a of `build_files/build.sh`.
 - **A sensible package set** - `bat`, `btop`, `distrobox`, `fastfetch`, `fzf`,
   `helix`, `htop`, `neovim`, `podman-compose`, `ripgrep`, `tmux`, `zoxide` and
   a few more, all in one flat alphabetical list.

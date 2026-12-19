@@ -581,8 +581,107 @@ fi
 ## actually ships. Harmless when emacs is dropped from rpm_packages.
 rm -f /etc/skel/.emacs
 
-## Example: install a whole package group instead of single packages
-## dnf group install --setopt=strict=0 -y cosmic-desktop
+
+#############################################################################
+## 3a. Tuatara, a text editor, with its csvdt and themes packages
+#############################################################################
+##
+## Tuatara (https://github.com/Tuatara-Editor/tuatara) edits text in a
+## terminal, or in a window of its own with "tuatara --gui". Two of its packages
+## come with it: csvdt, which converts the timestamps in a CSV buffer ("C-c v"),
+## and themes, fifteen colour themes for "M-x load-theme". The csvdt package
+## drives a program of the same name, installed here as well.
+##
+## None of it is in Fedora's repositories. The two RPMs come from GitHub
+## releases and are not signed, so each is pinned to a version and checked
+## against a hash, for the same reasons as section 1a. The editor packages are
+## fetched by commit, which git checks by itself. Nothing updates by itself: to
+## move to a newer release, put its version and build below and copy the sums
+## from that release's SHA256SUMS. TUATARA_INIT_SHA256 is the sum of
+## data/init.lisp at the release's tag.
+##
+## The packages live in /usr/share/tuatara-packages, so they follow the image.
+## /etc/skel gets the settings file Tuatara would write at its first start, with
+## two lines added that load them. Tuatara asks each account once per package
+## before loading it. An account that already exists can add the two lines to
+## its own ~/.config/tuatara/init.lisp.
+##
+## Upstream builds Tuatara's RPM for Fedora 44 and newer, on x86_64 and aarch64.
+## Any other base skips this section. To leave Tuatara out, delete the section.
+
+TUATARA_VERSION="0.90.69"
+TUATARA_BUILD="0.20261218git70c8821"
+TUATARA_INIT_SHA256="1631b444fa2c97ada187368c702435e1d85dbbf4f9e39ff513a74ae90179de4f"
+CSVDT_VERSION="1.4.3"
+TUATARA_CSVDT_COMMIT="3760c9a1c9993b2095333ea2f544e3f01c518f25"    # 1.4.3
+TUATARA_THEMES_COMMIT="bfd2c2a3b757168d44192c7369c4417d3f2b3e50"   # 2026-12-14
+
+case "$(rpm -E '%{?fedora:fedora}').$(uname -m)" in
+    fedora.x86_64)
+        TUATARA_SHA256="0ddca40b9e58d7fd34e82651379b203b2a5b0329bea53d83404189a1336b7bab"
+        CSVDT_SHA256="b7846bf79cefcd965a7b38a5d64f17e4103236463e7ac24d82e648ae302e9160"
+        ;;
+    fedora.aarch64)
+        TUATARA_SHA256="d17054957269ca9c4c6c0f9693e8e359a9dd9a54bd1353a8a62229f9cdcee944"
+        CSVDT_SHA256="e365c63a87a989a49a387caca3d0d1f8c65892922ac368a5b181f15cb42ac720"
+        ;;
+    *)
+        TUATARA_SHA256=""
+        ;;
+esac
+
+## Fetch $1 to $2 and stop the build unless it matches the sha256 in $3. The
+## curl options are section 1a's, for the same reasons.
+tuatara_fetch() {  # $1: URL, $2: file to write, $3: sha256
+    curl -fL --retry 3 --retry-all-errors --connect-timeout 15 \
+        --speed-limit 1 --speed-time 30 --max-time 120 --retry-max-time 300 \
+        -o "$2" "$1"
+    echo "$3  $2" | sha256sum -c -
+}
+
+## Put the Lisp files of a Tuatara package, at one commit, in
+## /usr/share/tuatara-packages/<repo>/, with the licence files named. A file the
+## commit lacks stops the build.
+tuatara_package() {  # $1: repo under Tuatara-Editor, $2: commit, $3...: licence files
+    local git="${TUATARA_TMP}/$1.git" dir="/usr/share/tuatara-packages/$1"
+    git init -q --bare "${git}"
+    git -C "${git}" fetch -q --depth 1 "https://github.com/Tuatara-Editor/$1" "$2"
+    install -d -m 0755 "${dir}"
+    git -C "${git}" archive "$2" ':(glob)*.lisp' "${@:3}" \
+        | tar -x --no-same-owner -C "${dir}"
+    rm -f "${dir}/test.lisp"
+    chmod -R u=rwX,go=rX "${dir}"
+}
+
+if [ -n "${TUATARA_SHA256}" ]; then
+    TUATARA_TMP="$(mktemp -d)"
+    TUATARA_URL="https://github.com/Tuatara-Editor"
+    TUATARA_RPM="tuatara-${TUATARA_VERSION}-${TUATARA_BUILD}.$(uname -m).rpm"
+    CSVDT_RPM="csvdt-${CSVDT_VERSION}-1.$(uname -m).rpm"
+    tuatara_fetch "${TUATARA_URL}/tuatara/releases/download/${TUATARA_VERSION}/${TUATARA_RPM}" \
+        "${TUATARA_TMP}/tuatara.rpm" "${TUATARA_SHA256}"
+    tuatara_fetch "${TUATARA_URL}/tuatara-csvdt/releases/download/${CSVDT_VERSION}/${CSVDT_RPM}" \
+        "${TUATARA_TMP}/csvdt.rpm" "${CSVDT_SHA256}"
+    ## bubblewrap is the sandbox the csvdt package runs csvdt in.
+    dnf -y install "${TUATARA_TMP}/tuatara.rpm" "${TUATARA_TMP}/csvdt.rpm" bubblewrap git-core
+
+    tuatara_package tuatara-csvdt  "${TUATARA_CSVDT_COMMIT}" LICENSE
+    tuatara_package tuatara-themes "${TUATARA_THEMES_COMMIT}" LICENSE NOTICE
+
+    tuatara_fetch "https://raw.githubusercontent.com/Tuatara-Editor/tuatara/${TUATARA_VERSION}/data/init.lisp" \
+        "${TUATARA_TMP}/init.lisp" "${TUATARA_INIT_SHA256}"
+    cat >> "${TUATARA_TMP}/init.lisp" <<'LISP'
+
+;; The packages this image ships, updated with the image. Put ;; in front of a
+;; line to leave that package out.
+(load-package "csvdt" :source "/usr/share/tuatara-packages/tuatara-csvdt")
+(load-package "themes" :source "/usr/share/tuatara-packages/tuatara-themes")
+LISP
+    install -Dm0644 "${TUATARA_TMP}/init.lisp" /etc/skel/.config/tuatara/init.lisp
+    rm -rf "${TUATARA_TMP}"
+else
+    echo "tuatara: no RPM for this base - skipped"
+fi
 
 
 #############################################################################
@@ -654,32 +753,9 @@ rm -f /etc/skel/.emacs
 ##   Warning: skipped OpenPGP checks for 1 package from repository: @commandline
 ##
 ## That is worth reading rather than tuning out: it means nothing vouches for
-## the file except HTTPS to the host it came from. The block below is one of
-## those - there is no key to import, so there is no line importing one.
-##
-## It takes the RPM from the release tagged "release" rather than a version.
-## That tag moves to each new build, so the address is fixed and the files
-## behind it change. Each build takes whatever is current, the same way
-## section 6's installers do. The RPM's name carries its version
-## (csvdt-1.4.3-1.x86_64.rpm), so the build reads it from the release's
-## SHA256SUMS and checks the download against the hash listed there. Both come
-## from the same release, so the check guards against a damaged download and
-## nothing more. Upstream publishes x86_64 and aarch64 RPMs.
-
-# --- CSVDT from a GitHub release: uncomment every line down to the next ruler
-# --------------------------------------------------------------------------
-# CSVDT_RELEASE="https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release"
-# CSVDT_TMP="$(mktemp -d)"
-# curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 \
-#     -o "${CSVDT_TMP}/SHA256SUMS" "${CSVDT_RELEASE}/SHA256SUMS"
-# CSVDT_RPM="$(awk -v re="[.]$(uname -m)[.]rpm$" '$2 ~ re {print $2; exit}' "${CSVDT_TMP}/SHA256SUMS")"
-# [ -n "${CSVDT_RPM}" ] || { echo "CSVDT: no $(uname -m) RPM listed in ${CSVDT_RELEASE}/SHA256SUMS" >&2; exit 1; }
-# curl -fL --retry 3 --retry-all-errors --connect-timeout 15 \
-#     -o "${CSVDT_TMP}/${CSVDT_RPM}" "${CSVDT_RELEASE}/${CSVDT_RPM}"
-# (cd "${CSVDT_TMP}" && grep -F "  ${CSVDT_RPM}" SHA256SUMS | sha256sum -c -)
-# dnf -y install "${CSVDT_TMP}/${CSVDT_RPM}"
-# rm -rf "${CSVDT_TMP}"
-# --------------------------------------------------------------------------
+## the file except HTTPS to the host it came from. Section 3a installs two such
+## packages and shows what to do about it: pin the version, and check the
+## download against a hash kept in this file.
 
 
 #############################################################################
