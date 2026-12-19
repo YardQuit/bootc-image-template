@@ -290,9 +290,9 @@ check "nothing was written"               "$(fingerprint "${T}")" "${before}"
 
 echo
 echo "Upstream URLs"
-# build.sh fetches Donkey, Ao and Garamond from yardquit/donkey, yardquit/ao
-# and yardquit/garamond, and section 2b's MEGAcmd example fetches the applet
-# from yardquit/megacmd-applet, whose GNOME extension is named
+# build.sh fetches Donkey, Ao and Garamond from yardquit/emacs-donkey,
+# yardquit/emacs-ao-theme and yardquit/emacs-garamond, and section 2b's
+# MEGAcmd example fetches the applet from yardquit/megacmd-applet, whose GNOME extension is named
 # megacmd@yardquit.github.io. None is an image reference, so all must survive a
 # rename - and, less obviously, none may block one: the
 # owner in them is this template's own, so a project belonging to that owner
@@ -305,7 +305,7 @@ echo "Upstream URLs"
 # Emacs packages section, or the MEGAcmd example, still has to pass here.
 T="$(tree upstream)"
 upstreams=()
-for url in yardquit/donkey yardquit/ao yardquit/garamond \
+for url in yardquit/emacs-donkey yardquit/emacs-ao-theme yardquit/emacs-garamond \
            yardquit/megacmd-applet megacmd@yardquit.github.io; do
     if grep -q -i -F -e "${url}" "${T}/build_files/build.sh"; then
         upstreams+=("${url}")

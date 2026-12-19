@@ -58,8 +58,8 @@ chmod -R +x /etc/cron.daily 2>/dev/null || true
 ## answers for a branch or a tag), hash every file of that package at that
 ## commit, and put the values below. For Donkey:
 ##
-##   COMMIT=$(git ls-remote https://github.com/YardQuit/donkey master | awk '{print $1}')
-##   echo $COMMIT; curl -fsSL https://raw.githubusercontent.com/YardQuit/donkey/$COMMIT/donkey.el | sha256sum
+##   COMMIT=$(git ls-remote https://github.com/YardQuit/emacs-donkey master | awk '{print $1}')
+##   echo $COMMIT; curl -fsSL https://raw.githubusercontent.com/YardQuit/emacs-donkey/$COMMIT/donkey.el | sha256sum
 
 DONKEY_COMMIT="ee3d49dc5efa0512113d605b55c6ed2a08156870"     # 1.18.0
 DONKEY_SHA256="bc9b22b879db68883505bfb8d2a3674b0b6eb9d45915175452d539799628a0f2"
@@ -72,13 +72,17 @@ AO_THEME_SHA256="2f1f01efef8aeaadf2a28048a63256d2ed10dad6b8032c20781c021ee0f4c2d
 AO_DARK_SHA256="e27dc99d0218ef0a177639883a266eae7f80fcf0c3685e693c9aeb54a9d974fc"
 AO_LIGHT_SHA256="aa8b051b4a30816d6fbb2f7ff51754abae82aab31ca2103cc75dfd6b5984ed94"
 
-##   COMMIT=$(git ls-remote https://github.com/YardQuit/garamond master | awk '{print $1}')
-##   echo $COMMIT; curl -fsSL https://raw.githubusercontent.com/YardQuit/garamond/$COMMIT/garamond.el | sha256sum
+##   COMMIT=$(git ls-remote https://github.com/YardQuit/emacs-garamond master | awk '{print $1}')
+##   echo $COMMIT; curl -fsSL https://raw.githubusercontent.com/YardQuit/emacs-garamond/$COMMIT/garamond.el | sha256sum
 
 GARAMOND_COMMIT="c02250684306c1cc22ebd1dbb9d2878213864a57"   # 1.0.1
 GARAMOND_SHA256="49780832d6eab4322ce195628c7c92d098e9914daa0a07d1110c399b9ebf7e15"
 
-## Fetch one pinned file into /etc/skel/.config/emacs/<repo>/.
+## Fetch one pinned file into /etc/skel/.config/emacs/<directory>/.
+##
+## The directory is named separately from the repository because config.el
+## loads each package from donkey/, ao/ and garamond/, whatever its repository
+## is called.
 ##
 ## The directory is created explicitly: curl's --create-dirs would make it
 ## 0750, and /etc/skel content must be world-readable or copying it by hand
@@ -101,21 +105,21 @@ GARAMOND_SHA256="49780832d6eab4322ce195628c7c92d098e9914daa0a07d1110c399b9ebf7e1
 ## The owner/repo is spelled out at every call rather than inside the
 ## function: scripts/set-image-name.sh recognises these upstream URLs by
 ## that literal and leaves the lines alone when the image owner is renamed.
-skel_fetch() {  # $1: owner/repo on GitHub, $2: commit, $3: file, $4: sha256
-    local dir="/etc/skel/.config/emacs/${1#*/}"
+skel_fetch() {  # $1: owner/repo on GitHub, $2: directory, $3: commit, $4: file, $5: sha256
+    local dir="/etc/skel/.config/emacs/$2"
     install -d -m 0755 "${dir}"
     curl -fL --retry 3 --retry-all-errors --connect-timeout 15 \
         --speed-limit 1 --speed-time 30 --max-time 120 --retry-max-time 300 \
-        -o "${dir}/$3" "https://raw.githubusercontent.com/$1/$2/$3"
-    chmod 0644 "${dir}/$3"
-    echo "$4  ${dir}/$3" | sha256sum -c -
+        -o "${dir}/$4" "https://raw.githubusercontent.com/$1/$3/$4"
+    chmod 0644 "${dir}/$4"
+    echo "$5  ${dir}/$4" | sha256sum -c -
 }
 
-skel_fetch YardQuit/donkey   "${DONKEY_COMMIT}"   donkey.el         "${DONKEY_SHA256}"
-skel_fetch YardQuit/ao       "${AO_COMMIT}"       ao-theme.el       "${AO_THEME_SHA256}"
-skel_fetch YardQuit/ao       "${AO_COMMIT}"       ao-dark-theme.el  "${AO_DARK_SHA256}"
-skel_fetch YardQuit/ao       "${AO_COMMIT}"       ao-light-theme.el "${AO_LIGHT_SHA256}"
-skel_fetch YardQuit/garamond "${GARAMOND_COMMIT}" garamond.el       "${GARAMOND_SHA256}"
+skel_fetch YardQuit/emacs-donkey   donkey   "${DONKEY_COMMIT}"   donkey.el         "${DONKEY_SHA256}"
+skel_fetch YardQuit/emacs-ao-theme ao       "${AO_COMMIT}"       ao-theme.el       "${AO_THEME_SHA256}"
+skel_fetch YardQuit/emacs-ao-theme ao       "${AO_COMMIT}"       ao-dark-theme.el  "${AO_DARK_SHA256}"
+skel_fetch YardQuit/emacs-ao-theme ao       "${AO_COMMIT}"       ao-light-theme.el "${AO_LIGHT_SHA256}"
+skel_fetch YardQuit/emacs-garamond garamond "${GARAMOND_COMMIT}" garamond.el       "${GARAMOND_SHA256}"
 
 
 #############################################################################

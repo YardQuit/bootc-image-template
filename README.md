@@ -67,9 +67,9 @@ stands, and every default below is a plain, commented line in
   external screen. On battery, closing the lid still suspends.
 - **Emacs with Donkey modal editing, the Ao theme and Garamond.** Every new
   user account starts with a ready-made XDG-native Emacs configuration
-  ([Donkey](https://github.com/YardQuit/donkey) enabled,
-  [Ao](https://github.com/YardQuit/ao) dark loaded,
-  [Garamond](https://github.com/YardQuit/garamond) reading the sentence
+  ([Donkey](https://github.com/YardQuit/emacs-donkey) enabled,
+  [Ao](https://github.com/YardQuit/emacs-ao-theme) dark loaded,
+  [Garamond](https://github.com/YardQuit/emacs-garamond) reading the sentence
   spacing documents declare, `~/.emacs.d` never created) - see "Emacs and
   Donkey" below.
 - **Tuatara with its csvdt and themes packages.**
@@ -747,20 +747,20 @@ starts with a ready-made configuration, seeded from `/etc/skel`:
 | --- | --- |
 | `~/.config/emacs/init.el` | Bootstrap only: loads `config.el` and receives the blocks Customize writes. Not meant to be edited by hand. |
 | `~/.config/emacs/config.el` | The configuration you edit. |
-| `~/.config/emacs/donkey/donkey.el` | [Donkey](https://github.com/YardQuit/donkey), compiled, loaded and enabled from `config.el`. |
-| `~/.config/emacs/ao/ao-theme.el` | [Ao](https://github.com/YardQuit/ao), with `ao-dark-theme.el` and `ao-light-theme.el` beside it; compiled and loaded from `config.el`, dark variant enabled. |
-| `~/.config/emacs/garamond/garamond.el` | [Garamond](https://github.com/YardQuit/garamond), compiled, loaded and enabled from `config.el`. |
+| `~/.config/emacs/donkey/donkey.el` | [Donkey](https://github.com/YardQuit/emacs-donkey), compiled, loaded and enabled from `config.el`. |
+| `~/.config/emacs/ao/ao-theme.el` | [Ao](https://github.com/YardQuit/emacs-ao-theme), with `ao-dark-theme.el` and `ao-light-theme.el` beside it; compiled and loaded from `config.el`, dark variant enabled. |
+| `~/.config/emacs/garamond/garamond.el` | [Garamond](https://github.com/YardQuit/emacs-garamond), compiled, loaded and enabled from `config.el`. |
 
-[Donkey](https://github.com/YardQuit/donkey) is an opinionated modal editing
+[Donkey](https://github.com/YardQuit/emacs-donkey) is an opinionated modal editing
 minor-mode that layers on top of stock Emacs rather than replacing it. It is
 enabled by default in every buffer; see the
-[Donkey README](https://github.com/YardQuit/donkey#readme) for usage
+[Donkey README](https://github.com/YardQuit/emacs-donkey#readme) for usage
 instructions, the default keybindings and how to customise them - or run
 `M-x donkey-tutor` inside Emacs for the interactive tutor.
-[Ao](https://github.com/YardQuit/ao) is a dark and a light theme built from
+[Ao](https://github.com/YardQuit/emacs-ao-theme) is a dark and a light theme built from
 one palette; the dark variant is loaded at startup and `M-x ao-theme-toggle`
 switches to the light one and back.
-[Garamond](https://github.com/YardQuit/garamond) keeps sentence spacing in
+[Garamond](https://github.com/YardQuit/emacs-garamond) keeps sentence spacing in
 the document rather than in your config: a file that declares one or two
 spaces after a full stop is followed, one that declares nothing is left
 alone.

@@ -76,7 +76,7 @@ given, is a function returning the version string to report."
                      (format ", recompiled in %.2fs" recompiled)
                    ""))))))
 
-;; Donkey (https://github.com/YardQuit/donkey) - modal editing, enabled by
+;; Donkey (https://github.com/YardQuit/emacs-donkey) - modal editing, enabled by
 ;; default. Set donkey options before this block. Whatever Donkey does not
 ;; bind is yours: put your own keys in :config, after the load - see
 ;; "Making it yours" in its README, for example
@@ -92,7 +92,7 @@ given, is a function returning the version string to report."
   :config
   (donkey-mode 1))
 
-;; Ao (https://github.com/YardQuit/ao) - a dark and a light theme built from
+;; Ao (https://github.com/YardQuit/emacs-ao-theme) - a dark and a light theme built from
 ;; one palette. The dark variant is loaded by default; M-x ao-theme-toggle
 ;; switches to the light one and back, and ao-theme-load-light here makes
 ;; light the default instead. Its four appearance options
@@ -114,7 +114,7 @@ given, is a function returning the version string to report."
   :config
   (ao-theme-load-dark))
 
-;; Garamond (https://github.com/YardQuit/garamond) - one or two spaces after
+;; Garamond (https://github.com/YardQuit/emacs-garamond) - one or two spaces after
 ;; a sentence, declared in the document rather than in your config. The one
 ;; line of setup is in :config; the knobs beside it are optional.
 (defvar my-garamond-dir (expand-file-name "garamond" user-emacs-directory)

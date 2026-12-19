@@ -378,7 +378,8 @@ if [ "${OLD_NAME,,}" = "donkey" ] || [ "${OLD_OWNER,,}" = "donkey" ]; then
     echo "     script manages (see FILES at the top; start with IMAGE_NAME in" >&2
     echo "     .github/workflows/build.yml and ghcr.io/... in disk_config/)," >&2
     echo "     leaving the Donkey package paths (donkey/donkey.el," >&2
-    echo "     /etc/skel/.config/emacs/donkey, yardquit/donkey) untouched." >&2
+    echo "     /etc/skel/.config/emacs/donkey, yardquit/emacs-donkey)" >&2
+    echo "     untouched." >&2
     echo "  2. Compare build.sh section 1a and the README's Donkey section" >&2
     echo "     against the template and restore anything a past rename broke." >&2
     exit 1
@@ -422,7 +423,8 @@ fi
 # these URLs and the fetch 404s. Without the scan skipping them, an owner that
 # happens to match one - "yardquit" does, and it is this template's own owner -
 # is refused outright, so the project cannot be renamed at all.
-UPSTREAM_URLS=('yardquit/donkey' 'yardquit/ao' 'yardquit/garamond'
+UPSTREAM_URLS=('yardquit/emacs-donkey' 'yardquit/emacs-ao-theme'
+               'yardquit/emacs-garamond'
                'yardquit/megacmd-applet' 'megacmd@yardquit.github.io')
 
 # The same list as grep arguments, built once so every scan below uses it.
