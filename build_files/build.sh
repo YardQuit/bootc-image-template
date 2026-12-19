@@ -20,6 +20,23 @@ set -euxo pipefail
 
 CTX="/ctx"   # where the Containerfile mounted build_files/
 
+## Print the tag of a repository's newest release, or HEAD if it has none.
+## GitHub redirects releases/latest to that release, or to the empty list.
+## Sections 1a and 2b use this.
+newest_release() {  # $1: owner/repo on GitHub
+    local url
+    url="$(curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 \
+        -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")" || return 1
+    case "${url}" in
+        */releases/tag/*) echo "${url##*/}" ;;
+        */releases) echo HEAD ;;
+        *)
+            echo "Error: no release of $1 found, GitHub answered '${url}'" >&2
+            return 1
+            ;;
+    esac
+}
+
 
 #############################################################################
 ## 1. Copy files into the image 
@@ -58,22 +75,6 @@ chmod -R +x /etc/cron.daily 2>/dev/null || true
 ##
 ## As in section 3a, a local build may reuse a cached layer with older versions;
 ## "NO_CACHE=1 ./scripts/build.sh" does not.
-
-## Print the tag of a repository's newest release, or HEAD if it has none.
-## GitHub redirects releases/latest to that release, or to the empty list.
-newest_release() {  # $1: owner/repo on GitHub
-    local url
-    url="$(curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 \
-        -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")" || return 1
-    case "${url}" in
-        */releases/tag/*) echo "${url##*/}" ;;
-        */releases) echo HEAD ;;
-        *)
-            echo "Error: no release of $1 found, GitHub answered '${url}'" >&2
-            return 1
-            ;;
-    esac
-}
 
 DONKEY_REF="$(newest_release YardQuit/emacs-donkey)"
 AO_REF="$(newest_release YardQuit/emacs-ao-theme)"
@@ -330,9 +331,10 @@ skel_fetch YardQuit/emacs-garamond garamond "${GARAMOND_REF}" garamond.el
 ## - a genuine download or dependency failure still stops the build. The same
 ## shape works for any vendor RPM with a scriptlet that misbehaves in a container.
 ##
-## The applet comes from its GitHub releases, pinned to a version and checked
-## against a hash kept here, so that a moved tag or a replaced file stops the
-## build instead of walking in. It is installed for whichever desktop the base
+## The applet is by this template's own author and is not pinned: every build
+## takes its newest release and checks the files against that release's own
+## SHA256SUMS. The user unit comes from the repository at the same tag, checked
+## by nothing but HTTPS. The applet is installed for whichever desktop the base
 ## has: the GNOME Shell extension (switched on for every account by a gschema
 ## override, the same way section 8 sets GNOME defaults), the KDE Plasma widget,
 ## or the COSMIC panel applet. On KDE and COSMIC add MEGA to the panel yourself,
@@ -342,32 +344,30 @@ skel_fetch YardQuit/emacs-garamond garamond "${GARAMOND_REF}" garamond.el
 ## user unit, so syncs and backups run without a window open. Someone who does
 ## not use MEGA can stop that for their own account with
 ## "systemctl --user disable --now mega-cmd-server.service".
-##
-## To move to a newer applet, put its version below and copy the three sums
-## from that release's SHA256SUMS; hash the unit file at the release's tag with
-## "curl -fsSL URL | sha256sum".
 
 # --- MEGAcmd and megacmd-applet: uncomment every line down to the next ruler
 # --------------------------------------------------------------------------
-# MEGACMD_APPLET_VERSION=0.6.1
-# MEGACMD_APPLET_GNOME_SHA256=e7b5147674e383086f459449e39b5fee3a48b6db055347020de73761bbedf041
-# MEGACMD_APPLET_KDE_SHA256=02656c35fde51c86f02013707d56afdc4b8f485d0899532708ce3773056bfb67
-# MEGACMD_APPLET_COSMIC_SHA256=196d9827981873d4a2e78dc86e137fe35f36ccc8de1068bc5d58b0aaa1c9a148
-# MEGACMD_APPLET_UNIT_SHA256=b82328a00cc5860bdb12fc0ebecc01bd0ee2d4679128f95f959b760d3a19b796
+# MEGACMD_APPLET_TAG="$(newest_release YardQuit/megacmd-applet)"
+# MEGACMD_APPLET_VERSION="${MEGACMD_APPLET_TAG#v}"
 # MEGACMD_APPLET_UUID=megacmd@yardquit.github.io
-# MEGACMD_APPLET_TAG="https://github.com/YardQuit/megacmd-applet/releases/download/v${MEGACMD_APPLET_VERSION}"
-# MEGACMD_APPLET_RAW="https://raw.githubusercontent.com/YardQuit/megacmd-applet/v${MEGACMD_APPLET_VERSION}"
+# MEGACMD_APPLET_URL="https://github.com/YardQuit/megacmd-applet/releases/download/${MEGACMD_APPLET_TAG}"
+# MEGACMD_APPLET_RAW="https://raw.githubusercontent.com/YardQuit/megacmd-applet/${MEGACMD_APPLET_TAG}"
 # MEGACMD_APPLET_TMP="$(mktemp -d)"
 #
-# ## Fetch $1 to $2 and, given a sha256 in $3, stop the build unless the file
-# ## matches it. The curl options are section 1a's, for the same reasons.
-# mega_fetch() {  # $1: URL, $2: file to write, $3: sha256 (optional)
+# ## Fetch $1 to $2. The curl options are section 1a's, for the same reasons.
+# mega_fetch() {  # $1: URL, $2: file to write
 #     curl -fL --retry 3 --retry-all-errors --connect-timeout 15 \
 #         --speed-limit 1 --speed-time 30 --max-time 120 --retry-max-time 300 \
 #         -o "$2" "$1"
-#     if [ -n "${3:-}" ]; then
-#         echo "$3  $2" | sha256sum -c -
-#     fi
+# }
+#
+# ## Fetch a file of the applet's release into MEGACMD_APPLET_TMP and stop the
+# ## build unless it matches the release's SHA256SUMS.
+# mega_applet_fetch() {  # $1: file name
+#     mega_fetch "${MEGACMD_APPLET_URL}/SHA256SUMS" "${MEGACMD_APPLET_TMP}/SHA256SUMS"
+#     mega_fetch "${MEGACMD_APPLET_URL}/$1" "${MEGACMD_APPLET_TMP}/$1"
+#     grep -F "  $1" "${MEGACMD_APPLET_TMP}/SHA256SUMS" \
+#         | (cd "${MEGACMD_APPLET_TMP}" && sha256sum -c -)
 # }
 #
 # if [ -L /opt ]; then
@@ -392,16 +392,16 @@ skel_fetch YardQuit/emacs-garamond garamond "${GARAMOND_REF}" garamond.el
 # dnf -y install gum
 #
 # mega_fetch "${MEGACMD_APPLET_RAW}/systemd/mega-cmd-server.service" \
-#     "${MEGACMD_APPLET_TMP}/mega-cmd-server.service" "${MEGACMD_APPLET_UNIT_SHA256}"
+#     "${MEGACMD_APPLET_TMP}/mega-cmd-server.service"
 # install -Dm0644 "${MEGACMD_APPLET_TMP}/mega-cmd-server.service" \
 #     /usr/lib/systemd/user/mega-cmd-server.service
 # systemctl --global enable mega-cmd-server.service
 #
 # if rpm -q gnome-shell >/dev/null 2>&1; then
-#     mega_fetch "${MEGACMD_APPLET_TAG}/${MEGACMD_APPLET_UUID}.shell-extension.zip" \
-#         "${MEGACMD_APPLET_TMP}/gnome.zip" "${MEGACMD_APPLET_GNOME_SHA256}"
+#     mega_applet_fetch "${MEGACMD_APPLET_UUID}.shell-extension.zip"
 #     install -d -m 0755 "/usr/share/gnome-shell/extensions/${MEGACMD_APPLET_UUID}"
-#     unzip -q "${MEGACMD_APPLET_TMP}/gnome.zip" -d "/usr/share/gnome-shell/extensions/${MEGACMD_APPLET_UUID}"
+#     unzip -q "${MEGACMD_APPLET_TMP}/${MEGACMD_APPLET_UUID}.shell-extension.zip" \
+#         -d "/usr/share/gnome-shell/extensions/${MEGACMD_APPLET_UUID}"
 #     ## Add the extension to the base's own default list rather than replace
 #     ## it. gsettings prints an empty list as "@as []".
 #     MEGACMD_APPLET_ON="$(GSETTINGS_BACKEND=memory gsettings get org.gnome.shell enabled-extensions)"
@@ -420,10 +420,10 @@ skel_fetch YardQuit/emacs-garamond garamond "${GARAMOND_REF}" garamond.el
 # fi
 #
 # if rpm -q plasma-workspace >/dev/null 2>&1; then
-#     mega_fetch "${MEGACMD_APPLET_TAG}/megacmd-applet-kde-${MEGACMD_APPLET_VERSION}.plasmoid" \
-#         "${MEGACMD_APPLET_TMP}/kde.plasmoid" "${MEGACMD_APPLET_KDE_SHA256}"
+#     mega_applet_fetch "megacmd-applet-kde-${MEGACMD_APPLET_VERSION}.plasmoid"
 #     ## The widget's folder is named by the Id in its metadata.json.
-#     unzip -q "${MEGACMD_APPLET_TMP}/kde.plasmoid" -d "${MEGACMD_APPLET_TMP}/kde"
+#     unzip -q "${MEGACMD_APPLET_TMP}/megacmd-applet-kde-${MEGACMD_APPLET_VERSION}.plasmoid" \
+#         -d "${MEGACMD_APPLET_TMP}/kde"
 #     MEGACMD_APPLET_KDE_ID="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["KPlugin"]["Id"])' \
 #         "${MEGACMD_APPLET_TMP}/kde/metadata.json")"
 #     install -d -m 0755 /usr/share/plasma/plasmoids
@@ -431,9 +431,9 @@ skel_fetch YardQuit/emacs-garamond garamond "${GARAMOND_REF}" garamond.el
 # fi
 #
 # if rpm -q cosmic-panel >/dev/null 2>&1; then
-#     mega_fetch "${MEGACMD_APPLET_TAG}/megacmd-applet-cosmic-${MEGACMD_APPLET_VERSION}-x86_64.tar.gz" \
-#         "${MEGACMD_APPLET_TMP}/cosmic.tar.gz" "${MEGACMD_APPLET_COSMIC_SHA256}"
-#     tar -xzf "${MEGACMD_APPLET_TMP}/cosmic.tar.gz" -C /usr --strip-components=1 --no-same-owner
+#     mega_applet_fetch "megacmd-applet-cosmic-${MEGACMD_APPLET_VERSION}-x86_64.tar.gz"
+#     tar -xzf "${MEGACMD_APPLET_TMP}/megacmd-applet-cosmic-${MEGACMD_APPLET_VERSION}-x86_64.tar.gz" \
+#         -C /usr --strip-components=1 --no-same-owner
 # fi
 #
 # rm -rf "${MEGACMD_APPLET_TMP}"
@@ -602,7 +602,7 @@ rm -f /etc/skel/.emacs
 ## which has no releases, as it stands on its default branch. The RPMs are not
 ## signed. Each is checked against its release's SHA256SUMS, which catches a
 ## damaged download but not a tampered release. If you would rather decide when
-## these change, pin them the way section 2b pins megacmd-applet.
+## these change, pin them the way section 5 shows.
 ##
 ## A local build can reuse podman's cached layer and with it the versions of
 ## the last build; "NO_CACHE=1 ./scripts/build.sh" fetches them afresh.
@@ -768,9 +768,15 @@ esac
 ##
 ## That is worth reading rather than tuning out: it means nothing vouches for
 ## the file except HTTPS to the host it came from. For someone else's package,
-## pin the version and check the download against a hash kept in this file, as
-## section 2b does for megacmd-applet. Sections 1a and 3a leave the pin out only
-## because what they install is by this template's own author.
+## pin the version and check the download against a hash kept in this file, so
+## that a replaced file stops the build:
+##
+##   curl -fsSL -o /tmp/package.rpm https://example.com/package-1.2.3.x86_64.rpm
+##   echo "<sha256 of that file>  /tmp/package.rpm" | sha256sum -c -
+##   dnf -y install /tmp/package.rpm
+##
+## Sections 1a, 2b and 3a leave the pin out for Donkey, Ao, Garamond, the MEGAcmd
+## applet and Tuatara only because those are by this template's own author.
 
 
 #############################################################################
