@@ -86,9 +86,9 @@ stands, and every default below is a plain, commented line in
   has one.
 
 Commented examples, off by default, cover packages that install into `/opt`
-(1Password, MEGAsync), COPR repos, third-party repos, upstream `curl | sh`
-installers, requiring a YubiKey for `sudo`, and changing the firewalld default
-zone.
+(1Password, and MEGAcmd with its panel applet), COPR repos, third-party repos,
+upstream `curl | sh` installers, requiring a YubiKey for `sudo`, and changing
+the firewalld default zone.
 
 ## What you need
 
@@ -342,8 +342,11 @@ package. The trade-off is that `/opt` becomes read-only on the running system,
 so you can no longer put files there by hand.
 
 Sections 2a and 2b right below it are complete worked examples - 1Password and
-MEGAsync, both installed straight from a "latest" URL with no repository -
-which you can enable by uncommenting them.
+MEGAcmd, both installed straight from a "latest" URL with no repository -
+which you can enable by uncommenting them. Section 2b also installs
+[megacmd-applet](https://github.com/YardQuit/megacmd-applet), which shows
+MEGA's sync folders, backups, storage and transfers in the GNOME, KDE Plasma
+or COSMIC panel, and runs the MEGAcmd engine from login for every account.
 
 If the application also wants to write inside its own directory, move that
 directory to `/var` and leave a symlink behind - the approach the bootc

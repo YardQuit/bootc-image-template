@@ -136,7 +136,7 @@ skel_fetch YardQuit/garamond "${GARAMOND_COMMIT}" garamond.el       "${GARAMOND_
 ## The trade-off: /opt is then read-only on the running system, so you can no
 ## longer drop files into /opt by hand.
 ##
-## The 1Password and MEGAsync blocks below carry their own copy of these four
+## The 1Password and MEGAcmd blocks below carry their own copy of these four
 ## lines, so enabling one of those needs nothing from here. Uncomment it here
 ## when you install some other package that lives in /opt.
 
@@ -240,8 +240,8 @@ skel_fetch YardQuit/garamond "${GARAMOND_COMMIT}" garamond.el       "${GARAMOND_
 # ## turned on in its settings. This one is here so that it does not have to be.
 # ## --silent is the app's own flag - its CLI defines it as "open to the system
 # ## tray without showing the main window" - and the path is the one the package's
-# ## own .desktop uses. Same /etc/xdg/autostart reasoning as the MEGAsync and
-# ## Trayscale blocks.
+# ## own .desktop uses. Same /etc/xdg/autostart reasoning as the Trayscale
+# ## block in section 8.
 # install -d -m 0755 /etc/xdg/autostart
 # cat > /etc/xdg/autostart/1password.desktop <<'DESKTOP'
 # [Desktop Entry]
@@ -289,85 +289,151 @@ skel_fetch YardQuit/garamond "${GARAMOND_COMMIT}" garamond.el       "${GARAMOND_
 
 
 #############################################################################
-## 2b. Example of such a package: MEGAsync (Fedora)
+## 2b. Example of such a package: MEGAcmd and megacmd-applet (Fedora)
 #############################################################################
 ##
 ## Ready to use: uncomment every line between the rulers below, and nothing
-## else in this file has to change. The command-line client further down has
-## rulers of its own.
+## else in this file has to change.
 ##
-## Same idea as 1Password, with one wrinkle: the download URL names the Fedora
-## release, so it has to be kept in step with the FROM line in the Containerfile.
-## There is no build for a Fedora release until MEGA publishes one, and the
-## build fails loudly if you point at one that does not exist yet.
+## MEGAcmd is MEGA's command line client and sync engine. megacmd-applet puts
+## it in the desktop's panel: sync folders, backups, storage and transfers,
+## with a notification once per problem.
 ##
-## MEGAsync puts its bundled ffmpeg libraries in /opt/megasync/lib, so it needs
+## Same idea as 1Password, with one wrinkle: MEGAcmd's download URL names the
+## Fedora release, so it has to be kept in step with the FROM line in the
+## Containerfile. There is no build for a Fedora release until MEGA publishes
+## one, and the build fails loudly if you point at one that does not exist yet.
+##
+## MEGAcmd puts its bundled ffmpeg libraries in /opt/megacmd/lib, so it needs
 ## section 2's /opt fix - the block below opens with it. Without that, the
-## application installs but its libraries disappear on the first upgrade, which
-## looks like a broken app rather than a missing one.
+## package installs but its libraries disappear on the first upgrade, which
+## looks like a broken program rather than a missing one.
 ##
-## MEGAsync's %post scriptlet cannot succeed inside an image build, and neither
-## of the two things it does is wanted here. It moves /var/lib/rpm/.rpm.lock
-## aside to run a nested "rpm --import" for MEGA's key - ostree bases keep the
-## rpm database in /usr/share/rpm and have no /var/lib/rpm at all, so the lock is
+## MEGAcmd's %post scriptlet cannot succeed inside an image build, and none of
+## the things it does is wanted here. It writes a dnf repository file. It
+## moves /var/lib/rpm/.rpm.lock aside to run a nested "rpm --import" for MEGA's
+## key - ostree bases keep the rpm database in /usr/share/rpm, so the lock is
 ## not where it looks and the import fails. It then calls sysctl to raise
-## fs.inotify.max_user_watches, which is denied in an unprivileged build.
+## fs.inotify.max_user_watches, which is denied in an unprivileged build. The
+## limit still arrives: the package ships
+## /etc/sysctl.d/99-megacmd-inotify-limit.conf, applied at every boot. The
+## block imports the key itself and has rpm check the package's signature
+## against it, which dnf skips for a package given by URL or path.
 ##
 ## rpm still installs the package when %post fails, but dnf reports the whole
 ## transaction as failed and exits non-zero, which would abort the build. So
 ## tolerate a non-zero exit and assert afterwards that the package really landed
 ## - a genuine download or dependency failure still stops the build. The same
 ## shape works for any vendor RPM with a scriptlet that misbehaves in a container.
+##
+## The applet comes from its GitHub releases, pinned to a version and checked
+## against the release's own SHA256SUMS, the same reasoning as section 1a. It
+## is installed for whichever desktop the base has: the GNOME Shell extension
+## (switched on for every account by a gschema override, the same way section 8
+## sets GNOME defaults), the KDE Plasma widget, or the COSMIC panel applet. On
+## KDE and COSMIC add MEGA to the panel yourself, from "Add or Manage Widgets"
+## or Settings, Desktop, Panel, Applets.
+##
+## The MEGAcmd engine runs from login for every account through the applet's
+## user unit, so syncs and backups run without a window open. Someone who does
+## not use MEGA can stop that for their own account with
+## "systemctl --user disable --now mega-cmd-server.service".
+##
+## To move to a newer applet, put its version below and copy the three sums
+## from that release's SHA256SUMS; hash the unit file at the release's tag the
+## way section 1a hashes the Emacs files.
 
-# --- MEGAsync: uncomment every line down to the next ruler
+# --- MEGAcmd and megacmd-applet: uncomment every line down to the next ruler
 # --------------------------------------------------------------------------
-# ## /opt has to be a real directory before anything installs into it. The same
-# ## four lines as section 2, and harmless if that block is enabled as well.
+# MEGACMD_APPLET_VERSION=0.6.1
+# MEGACMD_APPLET_GNOME_SHA256=e7b5147674e383086f459449e39b5fee3a48b6db055347020de73761bbedf041
+# MEGACMD_APPLET_KDE_SHA256=02656c35fde51c86f02013707d56afdc4b8f485d0899532708ce3773056bfb67
+# MEGACMD_APPLET_COSMIC_SHA256=196d9827981873d4a2e78dc86e137fe35f36ccc8de1068bc5d58b0aaa1c9a148
+# MEGACMD_APPLET_UNIT_SHA256=b82328a00cc5860bdb12fc0ebecc01bd0ee2d4679128f95f959b760d3a19b796
+# MEGACMD_APPLET_UUID=megacmd@yardquit.github.io
+# MEGACMD_APPLET_TAG="https://github.com/YardQuit/megacmd-applet/releases/download/v${MEGACMD_APPLET_VERSION}"
+# MEGACMD_APPLET_RAW="https://raw.githubusercontent.com/YardQuit/megacmd-applet/v${MEGACMD_APPLET_VERSION}"
+# MEGACMD_APPLET_TMP="$(mktemp -d)"
+#
+# ## Fetch $1 to $2 and, given a sha256 in $3, stop the build unless the file
+# ## matches it. The curl options are section 1a's, for the same reasons.
+# mega_fetch() {  # $1: URL, $2: file to write, $3: sha256 (optional)
+#     curl -fL --retry 3 --retry-all-errors --connect-timeout 15 \
+#         --speed-limit 1 --speed-time 30 --max-time 120 --retry-max-time 300 \
+#         -o "$2" "$1"
+#     if [ -n "${3:-}" ]; then
+#         echo "$3  $2" | sha256sum -c -
+#     fi
+# }
+#
 # if [ -L /opt ]; then
 #     rm /opt
 #     mkdir /opt
 # fi
 #
-# dnf -y install https://mega.nz/linux/repo/Fedora_44/x86_64/megasync-Fedora_44.x86_64.rpm \
-#     || echo "megasync: dnf exited non-zero (expected) - verifying"
-# rpm -q megasync
+# ## dnf does not check the signature of a package given by URL or path, key
+# ## or no key, so rpm checks it before dnf sees the file.
+# rpm --import https://mega.nz/linux/repo/Fedora_45/repodata/repomd.xml.key
+# mega_fetch https://mega.nz/linux/repo/Fedora_45/x86_64/megacmd-Fedora_45.x86_64.rpm \
+#     "${MEGACMD_APPLET_TMP}/megacmd.rpm"
+# rpm --checksig "${MEGACMD_APPLET_TMP}/megacmd.rpm"
+# dnf -y install "${MEGACMD_APPLET_TMP}/megacmd.rpm" \
+#     || echo "megacmd: dnf exited non-zero (expected) - verifying"
+# rpm -q megacmd
 #
 # ## As with 1Password: a dnf repository for auto-updates, of no use in an image.
 # rm -f /etc/yum.repos.d/megasync.repo
 #
-# ## MEGAsync writes its own ~/.config/autostart entry the first time it is run
-# ## and told to start on login. This one is here so that it does not have to be:
-# ## a fresh account gets the tray client running without anyone opening the
-# ## preferences window first. The same /etc/xdg/autostart reasoning as the
-# ## Tailscale block in section 8, including how to switch it off per account.
-# install -d -m 0755 /etc/xdg/autostart
-# cat > /etc/xdg/autostart/megasync.desktop <<'DESKTOP'
-# [Desktop Entry]
-# Type=Application
-# Name=MEGAsync
-# Icon=mega
-# Exec=sh -c "sleep 5; exec megasync 2>/dev/null"
-# Terminal=false
-# X-GNOME-Autostart-enabled=true
-# DESKTOP
-# chmod 0644 /etc/xdg/autostart/megasync.desktop
+# ## gum draws the applet's guided dialogs (log in, add a sync or a backup).
+# dnf -y install gum
+#
+# mega_fetch "${MEGACMD_APPLET_RAW}/systemd/mega-cmd-server.service" \
+#     "${MEGACMD_APPLET_TMP}/mega-cmd-server.service" "${MEGACMD_APPLET_UNIT_SHA256}"
+# install -Dm0644 "${MEGACMD_APPLET_TMP}/mega-cmd-server.service" \
+#     /usr/lib/systemd/user/mega-cmd-server.service
+# systemctl --global enable mega-cmd-server.service
+#
+# if rpm -q gnome-shell >/dev/null 2>&1; then
+#     mega_fetch "${MEGACMD_APPLET_TAG}/${MEGACMD_APPLET_UUID}.shell-extension.zip" \
+#         "${MEGACMD_APPLET_TMP}/gnome.zip" "${MEGACMD_APPLET_GNOME_SHA256}"
+#     install -d -m 0755 "/usr/share/gnome-shell/extensions/${MEGACMD_APPLET_UUID}"
+#     unzip -q "${MEGACMD_APPLET_TMP}/gnome.zip" -d "/usr/share/gnome-shell/extensions/${MEGACMD_APPLET_UUID}"
+#     ## Add the extension to the base's own default list rather than replace
+#     ## it. gsettings prints an empty list as "@as []".
+#     MEGACMD_APPLET_ON="$(GSETTINGS_BACKEND=memory gsettings get org.gnome.shell enabled-extensions)"
+#     MEGACMD_APPLET_ON="${MEGACMD_APPLET_ON#@as }"
+#     if [ "${MEGACMD_APPLET_ON}" = "[]" ]; then
+#         MEGACMD_APPLET_ON="['${MEGACMD_APPLET_UUID}']"
+#     else
+#         MEGACMD_APPLET_ON="${MEGACMD_APPLET_ON%]}, '${MEGACMD_APPLET_UUID}']"
+#     fi
+#     printf '[org.gnome.shell]\nenabled-extensions=%s\n' "${MEGACMD_APPLET_ON}" \
+#         > /usr/share/glib-2.0/schemas/zz-megacmd-applet.gschema.override
+#     chmod 0644 /usr/share/glib-2.0/schemas/zz-megacmd-applet.gschema.override
+#     glib-compile-schemas /usr/share/glib-2.0/schemas
+#     GSETTINGS_BACKEND=memory gsettings get org.gnome.shell enabled-extensions \
+#         | grep -qF "'${MEGACMD_APPLET_UUID}'"
+# fi
+#
+# if rpm -q plasma-workspace >/dev/null 2>&1; then
+#     mega_fetch "${MEGACMD_APPLET_TAG}/megacmd-applet-kde-${MEGACMD_APPLET_VERSION}.plasmoid" \
+#         "${MEGACMD_APPLET_TMP}/kde.plasmoid" "${MEGACMD_APPLET_KDE_SHA256}"
+#     ## The widget's folder is named by the Id in its metadata.json.
+#     unzip -q "${MEGACMD_APPLET_TMP}/kde.plasmoid" -d "${MEGACMD_APPLET_TMP}/kde"
+#     MEGACMD_APPLET_KDE_ID="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["KPlugin"]["Id"])' \
+#         "${MEGACMD_APPLET_TMP}/kde/metadata.json")"
+#     install -d -m 0755 /usr/share/plasma/plasmoids
+#     cp -r "${MEGACMD_APPLET_TMP}/kde" "/usr/share/plasma/plasmoids/${MEGACMD_APPLET_KDE_ID}"
+# fi
+#
+# if rpm -q cosmic-panel >/dev/null 2>&1; then
+#     mega_fetch "${MEGACMD_APPLET_TAG}/megacmd-applet-cosmic-${MEGACMD_APPLET_VERSION}-x86_64.tar.gz" \
+#         "${MEGACMD_APPLET_TMP}/cosmic.tar.gz" "${MEGACMD_APPLET_COSMIC_SHA256}"
+#     tar -xzf "${MEGACMD_APPLET_TMP}/cosmic.tar.gz" -C /usr --strip-components=1 --no-same-owner
+# fi
+#
+# rm -rf "${MEGACMD_APPLET_TMP}"
 # --------------------------------------------------------------------------
-
-## The inotify limit belongs in a sysctl.d drop-in applied at boot instead, e.g.
-## build_files/sysfiles/usr/lib/sysctl.d/90-megasync-inotify.conf containing:
-##
-##   fs.inotify.max_user_watches = 524288
-
-## The command line client is published the same way, if you prefer it:
-
-# --- MEGAcmd, the command line client, instead of or as well as the above
-# --------------------------------------------------------------------------
-# dnf -y install https://mega.nz/linux/repo/Fedora_44/x86_64/megacmd-Fedora_44.x86_64.rpm
-# --------------------------------------------------------------------------
-
-## Note that MEGAsync is a Qt5 application. On a GNOME or COSMIC image the Qt5
-## libraries are not installed, so expect dnf to pull in a sizeable dependency
-## tree along with it.
 
 
 #############################################################################
@@ -579,7 +645,7 @@ rm -f /etc/skel/.emacs
 ## dnf -y install https://example.com/downloads/some-package.x86_64.rpm
 
 ## Sections 2a and 2b are complete, ready-to-uncomment examples of this
-## (1Password and MEGAsync).
+## (1Password, and MEGAcmd with megacmd-applet).
 ##
 ## Both of those import the vendor's key first, so rpm checks the signature
 ## before installing. Not every project signs its packages, and dnf says so
