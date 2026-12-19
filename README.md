@@ -77,8 +77,8 @@ stands, and every default below is a plain, commented line in
   Common Lisp, for the terminal and the desktop. The csvdt package converts
   timestamps in CSV files and comes with the `csvdt` program it runs; themes
   adds fifteen colour themes. New accounts have both set up, and Tuatara asks
-  once before loading each. Fedora bases only, at pinned versions; see section
-  3a of `build_files/build.sh`.
+  once before loading each. Fedora bases only. Every build takes the newest
+  release; see section 3a of `build_files/build.sh`.
 - **A sensible package set** - `bat`, `btop`, `distrobox`, `fastfetch`, `fzf`,
   `helix`, `htop`, `neovim`, `podman-compose`, `ripgrep`, `tmux`, `zoxide` and
   a few more, all in one flat alphabetical list.
@@ -766,10 +766,11 @@ spaces after a full stop is followed, one that declares nothing is left
 alone.
 
 None of the three is packaged in any repo, so section 1a of
-`build_files/build.sh` fetches their source files at image build time, each
-pinned to a commit and verified against a sha256 - they are executable elisp
-that lands in every user account, so the fetch is tamper-evident rather than
-tracking a branch. To move to a newer release, the comment there shows both
+`build_files/build.sh` fetches their source files at image build time. Donkey
+is the newest release at each build. Ao and Garamond are pinned to a commit and
+verified against a sha256 - they are executable elisp that lands in every user
+account, so the fetch is tamper-evident rather than tracking a branch. To move
+those two to a newer release, the comment there shows both
 steps: `git ls-remote` to look up the commit you want, and a `curl |
 sha256sum` line to compute the hash of each file at that commit.
 
@@ -783,7 +784,8 @@ Compiling matters here because Donkey and Garamond run from hooks on every
 keystroke, and because a `.elc` is what Emacs's native compiler picks up in
 the background; a `.el` loaded from source never is. To remove one of the
 three but keep Emacs, delete its `use-package` block in `config.el` and its
-`skel_fetch` line(s) in section 1a; to remove Emacs altogether, also drop
+`skel_fetch` line(s) in section 1a (for Donkey, the `DONKEY_TAG` lines too); to
+remove Emacs altogether, also drop
 `emacs` from `rpm_packages`.
 
 Three things are deliberate about the layout:

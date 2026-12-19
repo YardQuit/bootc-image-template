@@ -50,19 +50,28 @@ chmod -R +x /etc/cron.daily 2>/dev/null || true
 ## Emacs start and loads the compiled copy from then on, the way every one
 ## of their READMEs installs from a clone.
 ##
-## Every fetch is pinned to a commit and checked against a hash: these
-## files are executable elisp that ends up in every account on every
-## machine running the image, and a moved tag or a compromised branch would
-## otherwise walk straight in. The cost is that nothing updates by itself -
-## to move to a newer release, look up the commit you want (ls-remote
-## answers for a branch or a tag), hash every file of that package at that
-## commit, and put the values below. For Donkey:
+## Donkey is by this template's own author and follows its newest release: the
+## build asks GitHub which one that is. It is checked by nothing but HTTPS to
+## GitHub. As in section 3a, a local build may reuse a cached layer with an older
+## one; "NO_CACHE=1 ./scripts/build.sh" does not. To decide yourself when it
+## changes, pin it the way Ao and Garamond are.
 ##
-##   COMMIT=$(git ls-remote https://github.com/YardQuit/emacs-donkey master | awk '{print $1}')
-##   echo $COMMIT; curl -fsSL https://raw.githubusercontent.com/YardQuit/emacs-donkey/$COMMIT/donkey.el | sha256sum
+## Those two are pinned to a commit and checked against a hash: these files are
+## executable elisp that ends up in every account on every machine running the
+## image, and a moved tag or a compromised branch would otherwise walk straight
+## in. The cost is that they do not update by themselves - to move to a newer
+## release, look up the commit you want (ls-remote answers for a branch or a
+## tag), hash every file of that package at that commit, and put the values
+## below. The commands for Garamond are beside its values.
 
-DONKEY_COMMIT="ee3d49dc5efa0512113d605b55c6ed2a08156870"     # 1.18.0
-DONKEY_SHA256="bc9b22b879db68883505bfb8d2a3674b0b6eb9d45915175452d539799628a0f2"
+DONKEY_TAG="$(curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 \
+    -o /dev/null -w '%{url_effective}' https://github.com/YardQuit/emacs-donkey/releases/latest)"
+DONKEY_TAG="${DONKEY_TAG##*/}"
+## With no release published, GitHub answers with the list of releases instead.
+if [[ ! "${DONKEY_TAG}" =~ ^v?[0-9] ]]; then
+    echo "Error: no Donkey release found, GitHub answered '${DONKEY_TAG}'" >&2
+    exit 1
+fi
 
 ## Ao has no release tags yet, so it is pinned to a commit on master; the
 ## comment says when that commit was current.
@@ -78,7 +87,8 @@ AO_LIGHT_SHA256="aa8b051b4a30816d6fbb2f7ff51754abae82aab31ca2103cc75dfd6b5984ed9
 GARAMOND_COMMIT="c02250684306c1cc22ebd1dbb9d2878213864a57"   # 1.0.1
 GARAMOND_SHA256="49780832d6eab4322ce195628c7c92d098e9914daa0a07d1110c399b9ebf7e15"
 
-## Fetch one pinned file into /etc/skel/.config/emacs/<directory>/.
+## Fetch one file into /etc/skel/.config/emacs/<directory>/, and check it when a
+## hash is given.
 ##
 ## The directory is named separately from the repository because config.el
 ## loads each package from donkey/, ao/ and garamond/, whatever its repository
@@ -105,17 +115,19 @@ GARAMOND_SHA256="49780832d6eab4322ce195628c7c92d098e9914daa0a07d1110c399b9ebf7e1
 ## The owner/repo is spelled out at every call rather than inside the
 ## function: scripts/set-image-name.sh recognises these upstream URLs by
 ## that literal and leaves the lines alone when the image owner is renamed.
-skel_fetch() {  # $1: owner/repo on GitHub, $2: directory, $3: commit, $4: file, $5: sha256
+skel_fetch() {  # $1: owner/repo on GitHub, $2: directory, $3: commit or tag, $4: file, $5: sha256, optional
     local dir="/etc/skel/.config/emacs/$2"
     install -d -m 0755 "${dir}"
     curl -fL --retry 3 --retry-all-errors --connect-timeout 15 \
         --speed-limit 1 --speed-time 30 --max-time 120 --retry-max-time 300 \
         -o "${dir}/$4" "https://raw.githubusercontent.com/$1/$3/$4"
     chmod 0644 "${dir}/$4"
-    echo "$5  ${dir}/$4" | sha256sum -c -
+    if [ -n "${5:-}" ]; then
+        echo "$5  ${dir}/$4" | sha256sum -c -
+    fi
 }
 
-skel_fetch YardQuit/emacs-donkey   donkey   "${DONKEY_COMMIT}"   donkey.el         "${DONKEY_SHA256}"
+skel_fetch YardQuit/emacs-donkey   donkey   "${DONKEY_TAG}"      donkey.el
 skel_fetch YardQuit/emacs-ao-theme ao       "${AO_COMMIT}"       ao-theme.el       "${AO_THEME_SHA256}"
 skel_fetch YardQuit/emacs-ao-theme ao       "${AO_COMMIT}"       ao-dark-theme.el  "${AO_DARK_SHA256}"
 skel_fetch YardQuit/emacs-ao-theme ao       "${AO_COMMIT}"       ao-light-theme.el "${AO_LIGHT_SHA256}"
@@ -596,13 +608,16 @@ rm -f /etc/skel/.emacs
 ## and themes, fifteen colour themes for "M-x load-theme". The csvdt package
 ## drives a program of the same name, installed here as well.
 ##
-## None of it is in Fedora's repositories. The two RPMs come from GitHub
-## releases and are not signed, so each is pinned to a version and checked
-## against a hash, for the same reasons as section 1a. The editor packages are
-## fetched by commit, which git checks by itself. Nothing updates by itself: to
-## move to a newer release, put its version and build below and copy the sums
-## from that release's SHA256SUMS. TUATARA_INIT_SHA256 is the sum of
-## data/init.lisp at the release's tag.
+## None of it is in Fedora's repositories. Unlike section 1a, nothing here is
+## pinned: these programs come from this template's own author, and every build
+## takes the newest release of Tuatara and of csvdt, and the themes package,
+## which has no releases, as it stands on its default branch. The RPMs are not
+## signed. Each is checked against its release's SHA256SUMS, which catches a
+## damaged download but not a tampered release. If you would rather decide when
+## these change, pin them the way section 1a does.
+##
+## A local build can reuse podman's cached layer and with it the versions of
+## the last build; "NO_CACHE=1 ./scripts/build.sh" fetches them afresh.
 ##
 ## The packages live in /usr/share/tuatara-packages, so they follow the image.
 ## /etc/skel gets the settings file Tuatara would write at its first start, with
@@ -613,67 +628,72 @@ rm -f /etc/skel/.emacs
 ## Upstream builds Tuatara's RPM for Fedora 44 and newer, on x86_64 and aarch64.
 ## Any other base skips this section. To leave Tuatara out, delete the section.
 
-TUATARA_VERSION="0.90.69"
-TUATARA_BUILD="0.20261218git70c8821"
-TUATARA_INIT_SHA256="1631b444fa2c97ada187368c702435e1d85dbbf4f9e39ff513a74ae90179de4f"
-CSVDT_VERSION="1.4.3"
-TUATARA_CSVDT_COMMIT="3760c9a1c9993b2095333ea2f544e3f01c518f25"    # 1.4.3
-TUATARA_THEMES_COMMIT="bfd2c2a3b757168d44192c7369c4417d3f2b3e50"   # 2026-12-14
+TUATARA_URL="https://github.com/Tuatara-Editor"
 
-case "$(rpm -E '%{?fedora:fedora}').$(uname -m)" in
-    fedora.x86_64)
-        TUATARA_SHA256="0ddca40b9e58d7fd34e82651379b203b2a5b0329bea53d83404189a1336b7bab"
-        CSVDT_SHA256="b7846bf79cefcd965a7b38a5d64f17e4103236463e7ac24d82e648ae302e9160"
-        ;;
-    fedora.aarch64)
-        TUATARA_SHA256="d17054957269ca9c4c6c0f9693e8e359a9dd9a54bd1353a8a62229f9cdcee944"
-        CSVDT_SHA256="e365c63a87a989a49a387caca3d0d1f8c65892922ac368a5b181f15cb42ac720"
-        ;;
-    *)
-        TUATARA_SHA256=""
-        ;;
-esac
-
-## Fetch $1 to $2 and stop the build unless it matches the sha256 in $3. The
-## curl options are section 1a's, for the same reasons.
-tuatara_fetch() {  # $1: URL, $2: file to write, $3: sha256
-    curl -fL --retry 3 --retry-all-errors --connect-timeout 15 \
-        --speed-limit 1 --speed-time 30 --max-time 120 --retry-max-time 300 \
-        -o "$2" "$1"
-    echo "$3  $2" | sha256sum -c -
+## Download the newest release of a program as an RPM for this machine, and set
+## TUATARA_TAG to that release's tag.
+##
+## The version tags are read with git because GitHub's "latest release" address
+## leaves out pre-releases, which is what Tuatara's are, and its API limits how
+## often a shared CI address may ask. A release that has no RPM for this machine,
+## or whose files are still being uploaded, is passed over for the one before it.
+## Any other failure stops the build. The curl options are section 1a's, except
+## that a 404 is an answer here and not worth a retry.
+tuatara_rpm() {  # $1: repo under Tuatara-Editor, $2: program, $3: file to write
+    local curl=(curl -sSL --retry 3 --retry-connrefused --connect-timeout 15
+                --speed-limit 1 --speed-time 30 --max-time 120 --retry-max-time 300)
+    local sums="${TUATARA_TMP}/$2.sums" tags url status sum rpm
+    tags="$(git ls-remote --tags --refs "${TUATARA_URL}/$1" \
+        | sed -nE 's#.*refs/tags/([0-9]+(\.[0-9]+)+)$#\1#p' | sort -rV)"
+    for TUATARA_TAG in ${tags}; do
+        url="${TUATARA_URL}/$1/releases/download/${TUATARA_TAG}"
+        status="$("${curl[@]}" -o "${sums}" -w '%{http_code}' "${url}/SHA256SUMS")"
+        [ "${status}" = 404 ] && continue
+        if [ "${status}" != 200 ]; then
+            echo "Error: ${url}/SHA256SUMS answered ${status}" >&2
+            return 1
+        fi
+        read -r sum rpm < <(grep -E "  $2-[^ ]+\.$(uname -m)\.rpm\$" "${sums}") || continue
+        "${curl[@]}" -f -o "$3" "${url}/${rpm}"
+        echo "${sum}  $3" | sha256sum -c -
+        echo "$2: release ${TUATARA_TAG}"
+        return 0
+    done
+    echo "Error: no release of $1 has an RPM for $(uname -m)" >&2
+    return 1
 }
 
-## Put the Lisp files of a Tuatara package, at one commit, in
-## /usr/share/tuatara-packages/<repo>/, with the licence files named. A file the
-## commit lacks stops the build.
-tuatara_package() {  # $1: repo under Tuatara-Editor, $2: commit, $3...: licence files
+## Put the Lisp files of a Tuatara package, at a tag or HEAD, in
+## /usr/share/tuatara-packages/<repo>/, with the licence files named. A file
+## missing there stops the build.
+tuatara_package() {  # $1: repo under Tuatara-Editor, $2: tag or HEAD, $3...: licence files
     local git="${TUATARA_TMP}/$1.git" dir="/usr/share/tuatara-packages/$1"
     git init -q --bare "${git}"
-    git -C "${git}" fetch -q --depth 1 "https://github.com/Tuatara-Editor/$1" "$2"
+    git -C "${git}" fetch -q --depth 1 "${TUATARA_URL}/$1" "$2"
+    echo "$1: $2, commit $(git -C "${git}" rev-parse "FETCH_HEAD^{commit}")"
     install -d -m 0755 "${dir}"
-    git -C "${git}" archive "$2" ':(glob)*.lisp' "${@:3}" \
+    git -C "${git}" archive FETCH_HEAD ':(glob)*.lisp' "${@:3}" \
         | tar -x --no-same-owner -C "${dir}"
     rm -f "${dir}/test.lisp"
     chmod -R u=rwX,go=rX "${dir}"
 }
 
-if [ -n "${TUATARA_SHA256}" ]; then
+case "$(rpm -E '%{?fedora:fedora}').$(uname -m)" in
+fedora.x86_64 | fedora.aarch64)
     TUATARA_TMP="$(mktemp -d)"
-    TUATARA_URL="https://github.com/Tuatara-Editor"
-    TUATARA_RPM="tuatara-${TUATARA_VERSION}-${TUATARA_BUILD}.$(uname -m).rpm"
-    CSVDT_RPM="csvdt-${CSVDT_VERSION}-1.$(uname -m).rpm"
-    tuatara_fetch "${TUATARA_URL}/tuatara/releases/download/${TUATARA_VERSION}/${TUATARA_RPM}" \
-        "${TUATARA_TMP}/tuatara.rpm" "${TUATARA_SHA256}"
-    tuatara_fetch "${TUATARA_URL}/tuatara-csvdt/releases/download/${CSVDT_VERSION}/${CSVDT_RPM}" \
-        "${TUATARA_TMP}/csvdt.rpm" "${CSVDT_SHA256}"
     ## bubblewrap is the sandbox the csvdt package runs csvdt in.
-    dnf -y install "${TUATARA_TMP}/tuatara.rpm" "${TUATARA_TMP}/csvdt.rpm" bubblewrap git-core
+    dnf -y install bubblewrap git-core
 
-    tuatara_package tuatara-csvdt  "${TUATARA_CSVDT_COMMIT}" LICENSE
-    tuatara_package tuatara-themes "${TUATARA_THEMES_COMMIT}" LICENSE NOTICE
+    tuatara_rpm tuatara-csvdt csvdt "${TUATARA_TMP}/csvdt.rpm"
+    tuatara_package tuatara-csvdt "refs/tags/${TUATARA_TAG}" LICENSE
+    tuatara_package tuatara-themes HEAD LICENSE NOTICE
 
-    tuatara_fetch "https://raw.githubusercontent.com/Tuatara-Editor/tuatara/${TUATARA_VERSION}/data/init.lisp" \
-        "${TUATARA_TMP}/init.lisp" "${TUATARA_INIT_SHA256}"
+    tuatara_rpm tuatara tuatara "${TUATARA_TMP}/tuatara.rpm"
+    curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 \
+        -o "${TUATARA_TMP}/init.lisp" \
+        "https://raw.githubusercontent.com/Tuatara-Editor/tuatara/${TUATARA_TAG}/data/init.lisp"
+    dnf -y install "${TUATARA_TMP}/tuatara.rpm" "${TUATARA_TMP}/csvdt.rpm"
+
     cat >> "${TUATARA_TMP}/init.lisp" <<'LISP'
 
 ;; The packages this image ships, updated with the image. Put ;; in front of a
@@ -683,9 +703,11 @@ if [ -n "${TUATARA_SHA256}" ]; then
 LISP
     install -Dm0644 "${TUATARA_TMP}/init.lisp" /etc/skel/.config/tuatara/init.lisp
     rm -rf "${TUATARA_TMP}"
-else
+    ;;
+*)
     echo "tuatara: no RPM for this base - skipped"
-fi
+    ;;
+esac
 
 
 #############################################################################
@@ -757,9 +779,10 @@ fi
 ##   Warning: skipped OpenPGP checks for 1 package from repository: @commandline
 ##
 ## That is worth reading rather than tuning out: it means nothing vouches for
-## the file except HTTPS to the host it came from. Section 3a installs two such
-## packages and shows what to do about it: pin the version, and check the
-## download against a hash kept in this file.
+## the file except HTTPS to the host it came from. For someone else's package,
+## pin the version and check the download against a hash kept in this file, as
+## section 1a does. Section 3a leaves the pin out only because its programs are
+## by this template's own author.
 
 
 #############################################################################
